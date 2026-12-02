@@ -106,6 +106,20 @@ AGENT_ONLY_SQL = "LOWER(TRIM(COALESCE(role, 'Agente'))) = 'agente'"
 def _is_agent_role(role_val):
     return str(role_val or 'Agente').strip().lower() == 'agente'
 
+def _parse_multi_arg(request_args, multi_key, single_key):
+    raw_multi = request_args.get(multi_key, '').strip()
+    if raw_multi:
+        vals = [v.strip() for v in raw_multi.split('||') if v.strip()]
+        if vals:
+            return vals
+    raw_single = request_args.get(single_key, '').strip()
+    return [raw_single] if raw_single else []
+
+def _build_in_clause(col_expr, values, args):
+    placeholders = ','.join(['?'] * len(values))
+    args.extend(values)
+    return f"{col_expr} IN ({placeholders})"
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS hc_agents (
     agent_id TEXT PRIMARY KEY,
@@ -576,41 +590,41 @@ def _serve_dashboard(path):
 @hc_bp.route('/api/hc/agents', methods=['GET'])
 def hc_list_agents():
     _init_db()
-    campaign = request.args.get('campaign', '').strip()
-    channel = request.args.get('channel', '').strip()
-    supervisor = request.args.get('supervisor', '').strip()
-    coordinator = request.args.get('coordinator', '').strip()
-    status_filter = request.args.get('status', '').strip()
+    campaigns = _parse_multi_arg(request.args, 'campaigns', 'campaign')
+    channels = _parse_multi_arg(request.args, 'channels', 'channel')
+    supervisors = _parse_multi_arg(request.args, 'supervisors', 'supervisor')
+    coordinators = _parse_multi_arg(request.args, 'coordinators', 'coordinator')
+    statuses = _parse_multi_arg(request.args, 'statuses', 'status')
     search = request.args.get('search', '').strip().lower()
     start_date = request.args.get('startDate', '').strip()
     end_date = request.args.get('endDate', '').strip()
 
     sql = f"SELECT * FROM hc_agents WHERE {AGENT_ONLY_SQL}"
     args = []
-    if campaign:
-        sql += " AND campaign=?"
-        args.append(campaign)
-    if channel:
-        sql += " AND channel=?"
-        args.append(channel)
-    if supervisor:
-        sql += " AND supervisor=?"
-        args.append(supervisor)
-    if coordinator:
-        sql += " AND coordinator=?"
-        args.append(coordinator)
-    if status_filter == 'Activo':
-        # HC vigente a la fecha local: no incluir ingresos futuros ni bajas
-        # cuya fecha efectiva ya llegó (aunque status aún figure como Activo).
-        today = _today()
-        sql += " AND status='Activo' AND (hire_date IS NULL OR hire_date <= ?) AND (termination_date IS NULL OR termination_date > ?)"
-        args.extend([today, today])
-    elif status_filter == 'Baja':
-        sql += " AND status='Baja'"
-    elif status_filter == 'New Hire':
-        sql += " AND status='Activo' AND is_new_hire=1"
-    elif status_filter == 'Operativo':
-        sql += " AND status='Activo' AND is_new_hire=0"
+    if campaigns:
+        sql += " AND " + _build_in_clause("campaign", campaigns, args)
+    if channels:
+        sql += " AND " + _build_in_clause("channel", channels, args)
+    if supervisors:
+        sql += " AND " + _build_in_clause("supervisor", supervisors, args)
+    if coordinators:
+        sql += " AND " + _build_in_clause("coordinator", coordinators, args)
+
+    today = _today()
+    db_statuses = [s for s in statuses if s in ('Activo', 'Baja', 'New Hire', 'Operativo')]
+    if db_statuses:
+        status_clauses = []
+        for st in db_statuses:
+            if st == 'Activo':
+                status_clauses.append("(status='Activo' AND (hire_date IS NULL OR hire_date <= ?) AND (termination_date IS NULL OR termination_date > ?))")
+                args.extend([today, today])
+            elif st == 'Baja':
+                status_clauses.append("(status='Baja' OR termination_date IS NOT NULL)")
+            elif st == 'New Hire':
+                status_clauses.append("(status='Activo' AND is_new_hire=1)")
+            elif st == 'Operativo':
+                status_clauses.append("(status='Activo' AND is_new_hire=0)")
+        sql += " AND (" + " OR ".join(status_clauses) + ")"
         
     if start_date and end_date:
         sql += " AND (hire_date IS NULL OR hire_date <= ?) AND (termination_date IS NULL OR termination_date >= ?)"
@@ -622,7 +636,6 @@ def hc_list_agents():
     try:
         rows = [_row_to_agent(r) for r in conn.execute(sql, args).fetchall()]
 
-        # Con rango de fechas: mostrar el horario vigente en ese rango (aplica horarios temporales)
         if start_date and end_date:
             try:
                 d_start = datetime.strptime(start_date[:10], '%Y-%m-%d').date()
@@ -648,17 +661,14 @@ def hc_list_agents():
                                 r['tempDays'].append(day_name)
                                 break
                     r['schedules'] = effective
-        
-        if status_filter in ('Vacación', 'Incapacidad'):
-            today = _today()
+
+        absence_statuses = [s for s in statuses if s in ('Vacación', 'Incapacidad')]
+        if absence_statuses and not db_statuses:
             absences = {r['agent_id']: r['absence_type'] for r in conn.execute("SELECT agent_id, absence_type FROM hc_absences WHERE start_date <= ? AND end_date >= ? AND status='approved'", (today, today))}
-            filtered_rows = []
-            for r in rows:
-                if r['status'] != 'Activo': continue
-                abs_type = absences.get(r['agentId'])
-                if status_filter == 'Vacación' and abs_type == 'vacation': filtered_rows.append(r)
-                elif status_filter == 'Incapacidad' and abs_type == 'incapacity': filtered_rows.append(r)
-            rows = filtered_rows
+            wanted_types = set()
+            if 'Vacación' in absence_statuses: wanted_types.add('vacation')
+            if 'Incapacidad' in absence_statuses: wanted_types.add('incapacity')
+            rows = [r for r in rows if r['status'] == 'Activo' and absences.get(r['agentId']) in wanted_types]
     finally:
         conn.close()
 
@@ -1070,30 +1080,26 @@ def hc_metrics():
     if start > end:
         return jsonify({'error': 'La fecha inicial no puede ser posterior a la fecha final.'}), 400
 
-    campaign = request.args.get('campaign', '').strip()
-    channel = request.args.get('channel', '').strip()
-    supervisor = request.args.get('supervisor', '').strip()
-    coordinator = request.args.get('coordinator', '').strip()
-    status_filter = request.args.get('status', '').strip()
+    campaigns = _parse_multi_arg(request.args, 'campaigns', 'campaign')
+    channels = _parse_multi_arg(request.args, 'channels', 'channel')
+    supervisors = _parse_multi_arg(request.args, 'supervisors', 'supervisor')
+    coordinators = _parse_multi_arg(request.args, 'coordinators', 'coordinator')
+    statuses = _parse_multi_arg(request.args, 'statuses', 'status')
     search = request.args.get('search', '').strip().lower()
 
     filters = ["LOWER(TRIM(COALESCE(a.role, 'Agente'))) = 'agente'"]
     args = []
-    if campaign:
-        filters.append("a.campaign=?")
-        args.append(campaign)
-    if channel:
-        filters.append("a.channel=?")
-        args.append(channel)
-    if supervisor:
-        filters.append("a.supervisor=?")
-        args.append(supervisor)
-    if coordinator:
-        filters.append("a.coordinator=?")
-        args.append(coordinator)
-    if status_filter == 'Activo':
+    if campaigns:
+        filters.append(_build_in_clause("a.campaign", campaigns, args))
+    if channels:
+        filters.append(_build_in_clause("a.channel", channels, args))
+    if supervisors:
+        filters.append(_build_in_clause("a.supervisor", supervisors, args))
+    if coordinators:
+        filters.append(_build_in_clause("a.coordinator", coordinators, args))
+    if 'Activo' in statuses and 'Baja' not in statuses:
         filters.append("a.status='Activo'")
-    elif status_filter == 'Baja':
+    elif 'Baja' in statuses and 'Activo' not in statuses:
         filters.append("a.status='Baja'")
     if search:
         filters.append("(lower(a.agent_id) LIKE ? OR lower(a.full_name) LIKE ?)")
@@ -1167,18 +1173,22 @@ def hc_metrics():
 
         transfer_filters = ["LOWER(TRIM(COALESCE(a.role, 'Agente'))) = 'agente'"]
         transfer_args = [start, end]
-        if campaign:
-            transfer_filters.append("(t.from_campaign=? OR t.to_campaign=?)")
-            transfer_args.extend([campaign, campaign])
-        if channel:
-            transfer_filters.append("(t.from_channel=? OR t.to_channel=?)")
-            transfer_args.extend([channel, channel])
-        if supervisor:
-            transfer_filters.append("(t.from_supervisor=? OR t.to_supervisor=?)")
-            transfer_args.extend([supervisor, supervisor])
-        if coordinator:
-            transfer_filters.append("(t.from_coordinator=? OR t.to_coordinator=?)")
-            transfer_args.extend([coordinator, coordinator])
+        if campaigns:
+            p_from, p_to = ','.join(['?'] * len(campaigns)), ','.join(['?'] * len(campaigns))
+            transfer_filters.append(f"(t.from_campaign IN ({p_from}) OR t.to_campaign IN ({p_to}))")
+            transfer_args.extend(campaigns + campaigns)
+        if channels:
+            p_from, p_to = ','.join(['?'] * len(channels)), ','.join(['?'] * len(channels))
+            transfer_filters.append(f"(t.from_channel IN ({p_from}) OR t.to_channel IN ({p_to}))")
+            transfer_args.extend(channels + channels)
+        if supervisors:
+            p_from, p_to = ','.join(['?'] * len(supervisors)), ','.join(['?'] * len(supervisors))
+            transfer_filters.append(f"(t.from_supervisor IN ({p_from}) OR t.to_supervisor IN ({p_to}))")
+            transfer_args.extend(supervisors + supervisors)
+        if coordinators:
+            p_from, p_to = ','.join(['?'] * len(coordinators)), ','.join(['?'] * len(coordinators))
+            transfer_filters.append(f"(t.from_coordinator IN ({p_from}) OR t.to_coordinator IN ({p_to}))")
+            transfer_args.extend(coordinators + coordinators)
         if search:
             transfer_filters.append("(lower(a.agent_id) LIKE ? OR lower(a.full_name) LIKE ?)")
             transfer_args.extend([f"%{search}%", f"%{search}%"])
@@ -1231,14 +1241,20 @@ def hc_list_campaigns():
 @hc_bp.route('/api/hc/supervisors', methods=['GET'])
 def hc_list_supervisors():
     _init_db()
+    today = _today()
     conn = _conn()
-    try: 
-        rows = [r[0] for r in conn.execute("""
-            SELECT name FROM hc_people_catalog WHERE role='supervisor'
-            UNION
-            SELECT DISTINCT supervisor FROM hc_agents WHERE supervisor <> ''
+    try:
+        # Solo supervisores que tienen al menos un agente activo vigente asignado
+        rows = [r[0] for r in conn.execute(f"""
+            SELECT DISTINCT TRIM(supervisor)
+            FROM hc_agents
+            WHERE TRIM(COALESCE(supervisor, '')) <> ''
+              AND status = 'Activo'
+              AND (hire_date IS NULL OR hire_date <= ?)
+              AND (termination_date IS NULL OR termination_date > ?)
+              AND {AGENT_ONLY_SQL}
             ORDER BY 1
-        """).fetchall()]
+        """, (today, today)).fetchall()]
     finally: conn.close()
     return jsonify({'supervisors': rows}), 200
 
@@ -1266,11 +1282,11 @@ def hc_export_csv():
         start_date_str = request.args.get('startDate', '').strip()
         end_date_str = request.args.get('endDate', '').strip()
 
-        campaign_filter = request.args.get('campaign', '').strip()
-        channel_filter = request.args.get('channel', '').strip()
-        supervisor_filter = request.args.get('supervisor', '').strip()
-        coordinator_filter = request.args.get('coordinator', '').strip()
-        status_filter = request.args.get('status', '').strip()
+        campaigns = _parse_multi_arg(request.args, 'campaigns', 'campaign')
+        channels = _parse_multi_arg(request.args, 'channels', 'channel')
+        supervisors = _parse_multi_arg(request.args, 'supervisors', 'supervisor')
+        coordinators = _parse_multi_arg(request.args, 'coordinators', 'coordinator')
+        statuses = _parse_multi_arg(request.args, 'statuses', 'status')
         search = request.args.get('search', '').strip().lower()
 
         conn = _conn()
@@ -1299,11 +1315,11 @@ def hc_export_csv():
             
             for r in agents:
                 if not _is_agent_role(r.get('role')): continue
-                if campaign_filter and r['campaign'] != campaign_filter: continue
-                if channel_filter and r['channel'] != channel_filter: continue
-                if supervisor_filter and r['supervisor'] != supervisor_filter: continue
-                if coordinator_filter and r['coordinator'] != coordinator_filter: continue
-                if status_filter and r['displayStatus'] != status_filter: continue
+                if campaigns and r['campaign'] not in campaigns: continue
+                if channels and r['channel'] not in channels: continue
+                if supervisors and r['supervisor'] not in supervisors: continue
+                if coordinators and r['coordinator'] not in coordinators: continue
+                if statuses and r['displayStatus'] not in statuses: continue
                 if search and search not in f"{r['agentId']} {r['fullName']} {r['role']} {r['supervisor']} {r['coordinator']} {r['campaign']}".lower(): continue
 
                 s = r['schedules']
@@ -1354,10 +1370,10 @@ def hc_export_csv():
                             hist_role = t['to_role']
 
                     if not _is_agent_role(hist_role): continue
-                    if campaign_filter and hist_campaign != campaign_filter: continue
-                    if channel_filter and hist_channel != channel_filter: continue
-                    if supervisor_filter and hist_supervisor != supervisor_filter: continue
-                    if coordinator_filter and hist_coordinator != coordinator_filter: continue
+                    if campaigns and hist_campaign not in campaigns: continue
+                    if channels and hist_channel not in channels: continue
+                    if supervisors and hist_supervisor not in supervisors: continue
+                    if coordinators and hist_coordinator not in coordinators: continue
                     if search and search not in f"{a['agentId']} {a['fullName']} {hist_role} {hist_supervisor} {hist_coordinator} {hist_campaign}".lower(): continue
 
                     hist_schedules = dict(a['schedules'])
@@ -1382,7 +1398,7 @@ def hc_export_csv():
                                 hist_status = 'Vacación' if abs['absence_type'] == 'vacation' else 'Incapacidad'
                                 break
 
-                    if status_filter and hist_status != status_filter: continue
+                    if statuses and hist_status not in statuses: continue
 
                     writer.writerow([
                         date_str, a['agentId'], a['fullName'], a['hireDate'] or '', a['terminationDate'] or '',
