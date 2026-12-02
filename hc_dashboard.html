@@ -31,7 +31,7 @@
     .header-main-title { margin: 0; font-size: 24px; font-weight: 900; color: #FFF; line-height: 1.1; letter-spacing: -0.5px; }
     .header-sub-title { font-size: 10px; font-weight: 700; color: var(--gold); text-transform: uppercase; letter-spacing: 1.5px; margin-top: 4px; }
 
-    .roster-head-actions { display: flex; align-items: center; gap: 8px; }
+    .roster-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .roster-head-btn { min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); background: transparent; color: #FFF; font-size: 10px; font-weight: 800; cursor: pointer; transition: .15s; display: flex; align-items: center; justify-content: center; text-decoration: none;}
     .roster-head-btn:hover { background: rgba(255,255,255,0.1); border-color: #FFF; }
     .roster-head-btn.gold { background: var(--gold); border-color: var(--gold); color: var(--navy); }
@@ -55,12 +55,73 @@
     .roster-kpi-value { margin-top: 6px; color: var(--navy); font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .roster-kpi-detail { margin-top: 4px; color: #94A3B8; font-size: 9px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-    /* TOOLBAR */
-    .roster-toolbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) auto; gap: 10px; padding: 20px 24px 16px; align-items: end; }
-    .roster-input, .roster-select { width: 100%; min-height: 40px; border-radius: 8px; border: 1px solid #CBD5E1; background: var(--surface); color: var(--navy); padding: 0 12px; font-size: 11px; font-weight: 600; outline: none; transition: .15s; }
+    /* TOOLBAR & MULTISELECT */
+    .roster-toolbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(180px, 1.2fr) auto; gap: 10px; padding: 20px 24px 16px; align-items: center; }
+    .roster-input, .roster-select { width: 100%; min-height: 40px; border-radius: 8px; border: 1px solid #CBD5E1; background: var(--surface); color: var(--navy); padding: 0 12px; font-size: 11px; font-weight: 600; outline: none; transition: .15s; box-sizing: border-box; }
     .roster-input:focus, .roster-select:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(10,51,91,0.15); }
-    .roster-toolbar-btn { min-height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--navy); background: var(--navy); color: #FFF; font-size: 10px; font-weight: 800; cursor: pointer; white-space: nowrap; transition: .15s; }
+    .roster-toolbar-btn { min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--navy); background: var(--navy); color: #FFF; font-size: 10px; font-weight: 800; cursor: pointer; white-space: nowrap; transition: .15s; }
     .roster-toolbar-btn:hover { background: var(--navy-dark); }
+    .roster-toolbar-btn.clear-btn { background: #F1F5F9; color: #475569; border-color: #CBD5E1; }
+    .roster-toolbar-btn.clear-btn:hover { background: #E2E8F0; color: var(--navy); }
+
+    .multiselect { position: relative; width: 100%; }
+    .multiselect-btn {
+        width: 100%; min-height: 40px; border-radius: 8px; border: 1px solid #CBD5E1;
+        background: var(--surface); color: var(--navy); padding: 0 10px; font-size: 11px;
+        font-weight: 700; display: flex; align-items: center; justify-content: space-between;
+        gap: 6px; cursor: pointer; transition: .15s; text-align: left; box-sizing: border-box;
+    }
+    .multiselect-btn:hover { border-color: #94A3B8; }
+    .multiselect.open .multiselect-btn { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(10,51,91,0.15); }
+    .multiselect.has-selection .multiselect-btn { border-color: var(--navy); background: #F8FAFC; }
+    .multiselect-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .multiselect-badge {
+        background: var(--navy); color: #FFF; border-radius: 999px;
+        padding: 1px 6px; font-size: 9px; font-weight: 800; font-family: 'JetBrains Mono', monospace;
+        flex-shrink: 0;
+    }
+    .multiselect-caret { font-size: 9px; color: #64748B; flex-shrink: 0; transition: transform .15s; }
+    .multiselect.open .multiselect-caret { transform: rotate(180deg); }
+
+    .multiselect-menu {
+        display: none; position: absolute; top: calc(100% + 4px); left: 0; min-width: 220px; width: 100%;
+        max-height: 270px; overflow-y: auto; background: #FFF; border: 1px solid #CBD5E1;
+        border-radius: 10px; box-shadow: 0 12px 28px -8px rgba(10,51,91,0.22); z-index: 40; padding: 6px;
+        box-sizing: border-box;
+    }
+    .multiselect.open .multiselect-menu { display: block; }
+    .multiselect-option {
+        display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 6px;
+        font-size: 11px; font-weight: 600; color: var(--navy); cursor: pointer; user-select: none;
+    }
+    .multiselect-option:hover { background: var(--navy-light); }
+    .multiselect-option input[type="checkbox"] { accent-color: var(--navy); width: 14px; height: 14px; cursor: pointer; flex-shrink: 0; }
+    .multiselect-option span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .multiselect-actions {
+        display: flex; justify-content: space-between; gap: 6px; padding: 4px 6px 6px;
+        border-bottom: 1px solid #E2E8F0; margin-bottom: 4px;
+    }
+    .multiselect-mini-btn {
+        background: none; border: none; color: var(--navy); font-size: 10px; font-weight: 800;
+        cursor: pointer; padding: 2px 4px; border-radius: 4px;
+    }
+    .multiselect-mini-btn:hover { background: #F1F5F9; }
+    .multiselect-empty { padding: 12px; text-align: center; font-size: 11px; color: #94A3B8; font-weight: 600; }
+
+    .active-filters-bar {
+        display: none; padding: 0 24px 12px; gap: 6px; flex-wrap: wrap; align-items: center;
+    }
+    .active-filters-bar.visible { display: flex; }
+    .filter-chip {
+        display: inline-flex; align-items: center; gap: 6px; background: var(--navy-light);
+        color: var(--navy); border: 1px solid #BFD4E6; border-radius: 999px;
+        padding: 3px 10px; font-size: 10px; font-weight: 700;
+    }
+    .filter-chip button {
+        background: none; border: none; color: var(--navy); font-weight: 900;
+        cursor: pointer; padding: 0; line-height: 1; font-size: 11px;
+    }
+    .filter-chip button:hover { color: #991B1B; }
 
     .roster-content { padding: 0 24px 24px; flex: 1; display: flex; flex-direction: column; }
     .roster-agents-scroll { flex: 1; overflow: auto; border: 1px solid #CBD5E1; border-radius: 12px; background: var(--surface); max-height: 500px; }
@@ -127,7 +188,7 @@
     
     .field { display: flex; flex-direction: column; gap: 6px; }
     .field label { font-size: 10px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; }
-    .field input, .field select { width: 100%; min-height: 42px; border-radius: 10px; border: 1px solid #CBD5E1; background: #FFFFFF; color: #0F172A; padding: 0 12px; font-size: 13px; font-weight: 500; outline: none; transition: .15s; }
+    .field input, .field select { width: 100%; min-height: 42px; border-radius: 10px; border: 1px solid #CBD5E1; background: #FFFFFF; color: #0F172A; padding: 0 12px; font-size: 13px; font-weight: 500; outline: none; transition: .15s; box-sizing: border-box; }
     .field input:focus, .field select:focus { border-color: #3B82F6; box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }
     .field input:disabled, .field select:disabled { background: #F1F5F9; color: #94A3B8; cursor: not-allowed; border-color: #E2E8F0; }
     
@@ -165,6 +226,7 @@
 
     @media (max-width: 1280px) {
         .roster-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .roster-toolbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
     @media (max-width: 1050px) {
         .roster-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -222,28 +284,25 @@
         <div class="roster-kpi is-primary"><div class="roster-kpi-label">Agentes activos</div><div class="roster-kpi-value" id="kpiActive">—</div><div class="roster-kpi-detail">Plantilla vigente</div></div>
         <div class="roster-kpi"><div class="roster-kpi-label">Nuevos Ingresos</div><div class="roster-kpi-value" id="kpiNewHires">—</div><div class="roster-kpi-detail">En entrenamiento</div></div>
         <div class="roster-kpi"><div class="roster-kpi-label">Campañas</div><div class="roster-kpi-value" id="kpiCampaigns">—</div><div class="roster-kpi-detail">Con roster asignado</div></div>
-        <div class="roster-kpi"><div class="roster-kpi-label">Supervisores</div><div class="roster-kpi-value" id="kpiSupervisors">—</div><div class="roster-kpi-detail">Registrados</div></div>
-        <div class="roster-kpi"><div class="roster-kpi-label">Coordinadores</div><div class="roster-kpi-value" id="kpiCoordinators">—</div><div class="roster-kpi-detail">Registrados</div></div>
+        <div class="roster-kpi"><div class="roster-kpi-label">Supervisores</div><div class="roster-kpi-value" id="kpiSupervisors">—</div><div class="roster-kpi-detail">Con agentes activos</div></div>
+        <div class="roster-kpi"><div class="roster-kpi-label">Coordinadores</div><div class="roster-kpi-value" id="kpiCoordinators">—</div><div class="roster-kpi-detail">Con agentes activos</div></div>
         <div class="roster-kpi"><div class="roster-kpi-label">Bajas del periodo</div><div class="roster-kpi-value" id="kpiTerminations">—</div><div class="roster-kpi-detail" id="kpiNetChange">—</div></div>
         <div class="roster-kpi"><div class="roster-kpi-label">Rotación del periodo</div><div class="roster-kpi-value" id="kpiAttrition">—</div><div class="roster-kpi-detail" id="kpiAttritionDetail">Bajas ÷ (Activos+Bajas) × 100</div></div>
     </div>
 
-    <!-- FILTROS -->
+    <!-- FILTROS MULTI-SELECCIÓN -->
     <div class="roster-toolbar">
-        <select id="filterCampaign" class="roster-select" onchange="updateDashboard()"><option value="">Todas las campañas</option></select>
-        <select id="filterSupervisor" class="roster-select" onchange="updateDashboard()"><option value="">Todos los supervisores</option></select>
-        <select id="filterCoordinator" class="roster-select" onchange="updateDashboard()"><option value="">Todos los coordinadores</option></select>
-        <select id="filterChannel" class="roster-select" onchange="updateDashboard()"><option value="">Todos los canales</option><option>Llamadas</option><option>Chat</option></select>
-        <select id="filterStatus" class="roster-select" onchange="updateDashboard()">
-            <option value="">Todos los estados</option>
-            <option value="Activo">Activo</option>
-            <option value="New Hire">New Hire</option>
-            <option value="Baja">Baja</option>
-            <option value="Vacación">Vacación</option>
-            <option value="Incapacidad">Incapacidad</option>
-        </select>
+        <div class="multiselect" id="msCampaign" data-placeholder="Todas las campañas"></div>
+        <div class="multiselect" id="msSupervisor" data-placeholder="Todos los supervisores"></div>
+        <div class="multiselect" id="msCoordinator" data-placeholder="Todos los coordinadores"></div>
+        <div class="multiselect" id="msChannel" data-placeholder="Todos los canales"></div>
+        <div class="multiselect" id="msStatus" data-placeholder="Todos los estados"></div>
         <input id="filterSearch" class="roster-input" placeholder="Buscar ID, nombre..." oninput="debounceUpdateDashboard()">
+        <button type="button" class="roster-toolbar-btn clear-btn" onclick="clearAllFilters()">Limpiar</button>
     </div>
+
+    <!-- CHIPS DE FILTROS ACTIVOS -->
+    <div id="activeFiltersBar" class="active-filters-bar"></div>
 
     <div class="download-block">
         <div>
@@ -570,7 +629,29 @@
 <div id="toast" class="toast"></div>
 
 <script>
-const state = { agents: [], campaigns: [], supervisors: [], coordinators: [], debounceTimer: null, editingAgent: null, chartDay: 'Lunes' };
+const STATUS_OPTIONS = ['Activo', 'New Hire', 'Baja', 'Vacación', 'Incapacidad'];
+const CHANNEL_OPTIONS = ['Llamadas', 'Chat'];
+
+const state = {
+  agents: [],
+  allActiveAgents: [],
+  campaigns: [],
+  supervisors: [],
+  coordinators: [],
+  modalCampaigns: [],
+  modalSupervisors: [],
+  modalCoordinators: [],
+  filters: {
+    campaign: [],
+    supervisor: [],
+    coordinator: [],
+    channel: [],
+    status: []
+  },
+  debounceTimer: null,
+  editingAgent: null,
+  chartDay: 'Lunes'
+};
 
 const api = {
   async get(url) {
@@ -602,6 +683,244 @@ function debounceUpdateDashboard() {
   state.debounceTimer = setTimeout(updateDashboard, 300);
 }
 
+/* =======================================================
+   FILTROS MULTI-SELECCIÓN DINÁMICOS Y SINCRONIZADOS
+   ======================================================= */
+const MULTISELECT_CONFIG = [
+  { id: 'msCampaign', key: 'campaign', label: 'Campaña' },
+  { id: 'msSupervisor', key: 'supervisor', label: 'Supervisor' },
+  { id: 'msCoordinator', key: 'coordinator', label: 'Coordinador' },
+  { id: 'msChannel', key: 'channel', label: 'Canal' },
+  { id: 'msStatus', key: 'status', label: 'Estado' }
+];
+
+function getAvailableOptionsForKey(key) {
+  // Base de agentes para calcular opciones válidas según los *otros* filtros activos
+  // Para supervisor y coordinador, priorizamos agentes activos vigentes para que no aparezcan
+  // supervisores/coordinadores sin agentes asignados.
+  const basePool = (key === 'supervisor' || key === 'coordinator') && state.allActiveAgents.length
+    ? state.allActiveAgents
+    : state.agents;
+
+  const matchesOtherFilters = (agent) => {
+    for (const cfg of MULTISELECT_CONFIG) {
+      if (cfg.key === key) continue;
+      const selected = state.filters[cfg.key] || [];
+      if (!selected.length) continue;
+
+      if (cfg.key === 'campaign' && !selected.includes(agent.campaign)) return false;
+      if (cfg.key === 'supervisor' && !selected.includes(agent.supervisor)) return false;
+      if (cfg.key === 'coordinator' && !selected.includes(agent.coordinator)) return false;
+      if (cfg.key === 'channel' && !selected.includes(agent.channel)) return false;
+      if (cfg.key === 'status') {
+        const matchesStatus = selected.some(st => {
+          if (st === 'Activo') return agent.displayStatus === 'Activo' || (!agent.terminationDate && agent.status === 'Activo');
+          if (st === 'New Hire') return Boolean(agent.isNewHire) && agent.status === 'Activo';
+          if (st === 'Baja') return agent.status === 'Baja' || agent.displayStatus === 'Baja' || Boolean(agent.terminationDate);
+          return true;
+        });
+        if (!matchesStatus) return false;
+      }
+    }
+    return true;
+  };
+
+  if (key === 'channel') {
+    const fromAgents = [...new Set(basePool.filter(matchesOtherFilters).map(a => a.channel).filter(Boolean))];
+    return CHANNEL_OPTIONS.filter(ch => fromAgents.includes(ch) || state.filters.channel.includes(ch));
+  }
+
+  if (key === 'status') {
+    const activeStatuses = new Set();
+    basePool.filter(matchesOtherFilters).forEach(a => {
+      if (a.status === 'Baja' || a.displayStatus === 'Baja' || a.terminationDate) activeStatuses.add('Baja');
+      else activeStatuses.add('Activo');
+      if (a.isNewHire && a.status === 'Activo') activeStatuses.add('New Hire');
+    });
+    // Vacación e Incapacidad se mantienen disponibles como filtros de ausencia
+    activeStatuses.add('Vacación');
+    activeStatuses.add('Incapacidad');
+    return STATUS_OPTIONS.filter(st => activeStatuses.has(st) || state.filters.status.includes(st));
+  }
+
+  const fieldMap = { campaign: 'campaign', supervisor: 'supervisor', coordinator: 'coordinator' };
+  const field = fieldMap[key];
+  const dynamicSet = new Set(
+    basePool
+      .filter(matchesOtherFilters)
+      .map(a => (a[field] || '').trim())
+      .filter(Boolean)
+  );
+
+  // Mantener valores seleccionados actualmente incluso si el usuario está inspeccionándolos
+  (state.filters[key] || []).forEach(v => dynamicSet.add(v));
+
+  return [...dynamicSet].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+}
+
+function pruneInvalidSelections() {
+  let pruned = false;
+  for (const cfg of MULTISELECT_CONFIG) {
+    const validOptions = new Set(getAvailableOptionsForKey(cfg.key));
+    const current = state.filters[cfg.key] || [];
+    const filtered = current.filter(val => validOptions.has(val));
+    if (filtered.length !== current.length) {
+      state.filters[cfg.key] = filtered;
+      pruned = true;
+    }
+  }
+  return pruned;
+}
+
+function renderMultiselects() {
+  for (const cfg of MULTISELECT_CONFIG) {
+    const container = document.getElementById(cfg.id);
+    if (!container) continue;
+    const wasOpen = container.classList.contains('open');
+    const placeholder = container.dataset.placeholder || cfg.label;
+    const selected = state.filters[cfg.key] || [];
+    const options = getAvailableOptionsForKey(cfg.key);
+
+    container.classList.toggle('has-selection', selected.length > 0);
+    container.classList.toggle('open', wasOpen);
+
+    let buttonLabel = placeholder;
+    if (selected.length === 1) {
+      buttonLabel = selected[0];
+    } else if (selected.length > 1) {
+      buttonLabel = `${selected.length} ${cfg.label.toLowerCase()}${cfg.key === 'campaign' ? 's' : 'es'}`;
+    }
+
+    const badgeHtml = selected.length > 1 ? `<span class="multiselect-badge">${selected.length}</span>` : '';
+
+    const optionsHtml = options.length
+      ? options.map(opt => {
+          const checked = selected.includes(opt) ? 'checked' : '';
+          return `
+            <label class="multiselect-option" onclick="event.stopPropagation()">
+              <input type="checkbox" ${checked} onchange="toggleFilterOption('${cfg.key}', '${escapeAttr(opt)}', this.checked)">
+              <span title="${escapeAttr(opt)}">${escape(opt)}</span>
+            </label>
+          `;
+        }).join('')
+      : `<div class="multiselect-empty">Sin opciones disponibles</div>`;
+
+    container.innerHTML = `
+      <button type="button" class="multiselect-btn" onclick="toggleMultiselect('${cfg.id}', event)">
+        <span class="multiselect-label" title="${escapeAttr(selected.join(', ') || placeholder)}">${escape(buttonLabel)}</span>
+        ${badgeHtml}
+        <span class="multiselect-caret">▼</span>
+      </button>
+      <div class="multiselect-menu" onclick="event.stopPropagation()">
+        <div class="multiselect-actions">
+          <button type="button" class="multiselect-mini-btn" onclick="selectAllInFilter('${cfg.key}')">Todos</button>
+          <button type="button" class="multiselect-mini-btn" onclick="clearFilterKey('${cfg.key}')">Limpiar</button>
+        </div>
+        ${optionsHtml}
+      </div>
+    `;
+  }
+  renderActiveFilterChips();
+}
+
+function renderActiveFilterChips() {
+  const bar = document.getElementById('activeFiltersBar');
+  if (!bar) return;
+
+  const chips = [];
+  for (const cfg of MULTISELECT_CONFIG) {
+    for (const val of (state.filters[cfg.key] || [])) {
+      chips.push(`
+        <span class="filter-chip">
+          <span>${escape(cfg.label)}: <b>${escape(val)}</b></span>
+          <button type="button" title="Quitar filtro" onclick="toggleFilterOption('${cfg.key}', '${escapeAttr(val)}', false)">✕</button>
+        </span>
+      `);
+    }
+  }
+
+  const searchVal = document.getElementById('filterSearch')?.value.trim() || '';
+  if (searchVal) {
+    chips.push(`
+      <span class="filter-chip">
+        <span>Búsqueda: <b>${escape(searchVal)}</b></span>
+        <button type="button" title="Quitar búsqueda" onclick="clearSearchFilter()">✕</button>
+      </span>
+    `);
+  }
+
+  bar.innerHTML = chips.join('');
+  bar.classList.toggle('visible', chips.length > 0);
+}
+
+function toggleMultiselect(id, event) {
+  if (event) event.stopPropagation();
+  const target = document.getElementById(id);
+  const willOpen = !target.classList.contains('open');
+  document.querySelectorAll('.multiselect.open').forEach(el => el.classList.remove('open'));
+  if (willOpen) target.classList.add('open');
+}
+
+document.addEventListener('click', () => {
+  document.querySelectorAll('.multiselect.open').forEach(el => el.classList.remove('open'));
+});
+
+async function toggleFilterOption(key, value, checked) {
+  const arr = new Set(state.filters[key] || []);
+  if (checked) arr.add(value);
+  else arr.delete(value);
+  state.filters[key] = [...arr];
+  renderMultiselects();
+  await updateDashboard();
+}
+
+async function selectAllInFilter(key) {
+  state.filters[key] = [...getAvailableOptionsForKey(key)];
+  renderMultiselects();
+  await updateDashboard();
+}
+
+async function clearFilterKey(key) {
+  state.filters[key] = [];
+  renderMultiselects();
+  await updateDashboard();
+}
+
+async function clearSearchFilter() {
+  const inp = document.getElementById('filterSearch');
+  if (inp) inp.value = '';
+  renderActiveFilterChips();
+  await updateDashboard();
+}
+
+async function clearAllFilters() {
+  state.filters = { campaign: [], supervisor: [], coordinator: [], channel: [], status: [] };
+  const inp = document.getElementById('filterSearch');
+  if (inp) inp.value = '';
+  renderMultiselects();
+  await updateDashboard();
+}
+
+function appendFilterParams(params) {
+  const paramMap = {
+    campaign: 'campaigns',
+    supervisor: 'supervisors',
+    coordinator: 'coordinators',
+    channel: 'channels',
+    status: 'statuses'
+  };
+  for (const [key, queryKey] of Object.entries(paramMap)) {
+    const vals = state.filters[key] || [];
+    if (vals.length) {
+      params.set(queryKey, vals.join('||'));
+      // También enviamos el primer valor en singular por compatibilidad
+      params.set(key, vals[0]);
+    }
+  }
+  const search = document.getElementById('filterSearch')?.value.trim() || '';
+  if (search) params.set('search', search);
+}
+
 async function updateDashboard() {
   await loadAgents();
   await refreshMetrics();
@@ -611,7 +930,7 @@ async function refreshAll() {
   await loadUserInfo();
   await loadAgents();
   await refreshMetrics();
-  await refreshFilters();
+  await refreshModalCatalogs();
 }
 
 async function loadUserInfo() {
@@ -621,49 +940,47 @@ async function loadUserInfo() {
   } catch(e) {}
 }
 
-async function refreshFilters() {
+async function refreshModalCatalogs() {
   try {
-    const [c, s, p] = await Promise.all([ api.get('/api/hc/campaigns'), api.get('/api/hc/supervisors'), api.get('/api/hc/people') ]);
-    state.campaigns = c.campaigns || [];
-    state.supervisors = s.supervisors || [];
-    
+    const [c, s, p] = await Promise.all([
+      api.get('/api/hc/campaigns'),
+      api.get('/api/hc/supervisors'),
+      api.get('/api/hc/people')
+    ]);
+    state.modalCampaigns = c.campaigns || [];
+    state.modalSupervisors = s.supervisors || [];
+
     const people = p.people || [];
-    state.coordinators = [...new Set(people.filter(x=>x.role==='coordinator').map(x=>x.name))].sort();
-    
+    const activeCoordNames = new Set(
+      state.allActiveAgents.map(a => (a.coordinator || '').trim()).filter(Boolean)
+    );
+    state.modalCoordinators = [...new Set(people.filter(x => x.role === 'coordinator').map(x => x.name))].sort();
+    state.coordinators = [...activeCoordNames].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+
     const setOptions = (id, items, defaultText) => {
-        const sel = document.getElementById(id);
-        if (!sel) return;
-        const current = sel.value;
-        sel.innerHTML = `<option value="">${defaultText}</option>` + items.map(x => `<option>${escape(x)}</option>`).join('');
-        sel.value = items.includes(current) ? current : '';
+      const sel = document.getElementById(id);
+      if (!sel) return;
+      const current = sel.value;
+      sel.innerHTML = `<option value="">${defaultText}</option>` + items.map(x => `<option value="${escapeAttr(x)}">${escape(x)}</option>`).join('');
+      sel.value = items.includes(current) ? current : '';
     };
-    setOptions('filterCampaign', state.campaigns, 'Todas las campañas');
-    setOptions('filterSupervisor', state.supervisors, 'Todos los supervisores');
-    setOptions('filterCoordinator', state.coordinators, 'Todos los coordinadores');
-    
-    // Llenar los select del modal (filtros)
-    setOptions('fldCampaign', state.campaigns, 'Selecciona una campaña');
-    setOptions('transferCampaign', state.campaigns, 'Selecciona una campaña');
-    setOptions('fldSupervisor', state.supervisors, 'Selecciona un supervisor');
-    setOptions('transferSupervisor', state.supervisors, 'Selecciona un supervisor');
-    setOptions('fldCoordinator', state.coordinators, 'Selecciona un coordinador');
-    setOptions('transferCoordinator', state.coordinators, 'Selecciona un coordinador');
-    
-    // Llenar el select de agentes en el modal de ausencias
+
+    setOptions('fldCampaign', state.modalCampaigns, 'Selecciona una campaña');
+    setOptions('transferCampaign', state.modalCampaigns, 'Selecciona una campaña');
+    setOptions('fldSupervisor', state.modalSupervisors, 'Selecciona un supervisor');
+    setOptions('transferSupervisor', state.modalSupervisors, 'Selecciona un supervisor');
+    setOptions('fldCoordinator', state.modalCoordinators, 'Selecciona un coordinador');
+    setOptions('transferCoordinator', state.modalCoordinators, 'Selecciona un coordinador');
+
     const agentOptions = state.agents.map(a => `<option value="${escapeAttr(a.agentId)}">${escape(a.agentId)} - ${escape(a.fullName)}</option>`).join('');
     document.getElementById('absenceAgent').innerHTML = '<option value="">Selecciona un agente</option>' + agentOptions;
-    
-  } catch (e) { console.warn('refreshFilters:', e); }
+  } catch (e) { console.warn('refreshModalCatalogs:', e); }
 }
 
 async function refreshMetrics() {
   const params = new URLSearchParams();
-  const map = { campaign: 'filterCampaign', channel: 'filterChannel', supervisor: 'filterSupervisor', coordinator: 'filterCoordinator', status: 'filterStatus', search: 'filterSearch' };
-  Object.entries(map).forEach(([k, id]) => {
-    const v = document.getElementById(id).value.trim();
-    if (v) params.set(k, v);
-  });
-  
+  appendFilterParams(params);
+
   const start = document.getElementById('rosterEffectiveStart').value;
   const end = document.getElementById('rosterEffectiveEnd').value;
   if (start) params.set('start', start);
@@ -694,20 +1011,30 @@ async function refreshMetrics() {
 
 async function loadAgents() {
   const params = new URLSearchParams();
-  const map = { campaign: 'filterCampaign', channel: 'filterChannel', supervisor: 'filterSupervisor', coordinator: 'filterCoordinator', status: 'filterStatus', search: 'filterSearch' };
-  Object.entries(map).forEach(([k, id]) => {
-    const v = document.getElementById(id).value.trim();
-    if (v) params.set(k, v);
-  });
-  
+  appendFilterParams(params);
+
   const start = document.getElementById('rosterEffectiveStart').value;
   const end = document.getElementById('rosterEffectiveEnd').value;
   if (start) params.set('startDate', start);
   if (end) params.set('endDate', end);
 
   try {
-    const data = await api.get('/api/hc/agents?' + params.toString());
+    const [data, activeData] = await Promise.all([
+      api.get('/api/hc/agents?' + params.toString()),
+      api.get('/api/hc/agents?status=Activo')
+    ]);
     state.agents = data.agents || [];
+    state.allActiveAgents = activeData.agents || [];
+    state.campaigns = [...new Set(state.allActiveAgents.map(a => (a.campaign || '').trim()).filter(Boolean))].sort();
+    state.supervisors = [...new Set(state.allActiveAgents.map(a => (a.supervisor || '').trim()).filter(Boolean))].sort();
+    state.coordinators = [...new Set(state.allActiveAgents.map(a => (a.coordinator || '').trim()).filter(Boolean))].sort();
+
+    if (pruneInvalidSelections()) {
+      await updateDashboard();
+      return;
+    }
+
+    renderMultiselects();
     renderAgents();
     renderTimelineChart();
   } catch (e) { toast(e.message, 'error'); }
@@ -725,9 +1052,9 @@ function renderAgents() {
     let statusBadge = isBaja ? '<span class="roster-status inactive">Baja</span>' : '<span class="roster-status active">Activo</span>';
     let nhBadge = a.isNewHire ? '<span class="roster-status new-hire">New Hire</span>' : '';
 
-    const selectedStatus = document.getElementById('filterStatus').value;
-    if (selectedStatus === 'Vacación') statusBadge = '<span class="roster-status vacation">Vacación</span>';
-    if (selectedStatus === 'Incapacidad') statusBadge = '<span class="roster-status incapacity">Incapacidad</span>';
+    const selectedStatuses = state.filters.status || [];
+    if (selectedStatuses.includes('Vacación')) statusBadge = '<span class="roster-status vacation">Vacación</span>';
+    if (selectedStatuses.includes('Incapacidad')) statusBadge = '<span class="roster-status incapacity">Incapacidad</span>';
 
     const sched = a.schedules || {};
     const dayChip = k => {
@@ -786,28 +1113,25 @@ function getScheduleCoverage(agent, dayIndex) {
         }
     };
 
-    // Turno de hoy
     let currentStr = agent.schedules[days[dayIndex]] || 'DD-DD';
     if (currentStr !== 'DD-DD') {
         const [s, e] = currentStr.split('-');
         let start = parseTime(s);
         let end = parseTime(e);
-        if (end <= start) end += 1440; // Cruza medianoche
+        if (end <= start) end += 1440;
         
         let sClamped = Math.max(0, start);
         let eClamped = Math.min(1440, end);
         if (sClamped < eClamped) applyShift(sClamped, eClamped);
     }
     
-    // Turno del día anterior (que puede arrastrar horas hacia hoy)
     let prevStr = agent.schedules[days[prevDayIndex]] || 'DD-DD';
     if (prevStr !== 'DD-DD') {
         const [s, e] = prevStr.split('-');
         let start = parseTime(s);
         let end = parseTime(e);
-        if (end <= start) end += 1440; // Cruza medianoche
+        if (end <= start) end += 1440;
         
-        // Si el turno del día anterior terminó después de las 24:00, arrastra a hoy
         if (end > 1440) {
             let sCarry = 0;
             let eCarry = end - 1440;
@@ -876,8 +1200,6 @@ function changeChartDay(day) {
     renderTimelineChart();
 }
 
-/* ======================================================= */
-
 function escape(s) { return String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
 function escapeAttr(s) { return escape(s).replace(/"/g, '&quot;'); }
 
@@ -889,7 +1211,7 @@ function setValidity(type) {
 }
 
 async function openAgentModal(agentId = null) {
-  await refreshFilters(); // Fuerza la actualización de las listas
+  await refreshModalCatalogs();
 
   state.editingAgent = agentId;
   document.getElementById('agentEditId').value = agentId || '';
@@ -909,9 +1231,7 @@ async function openAgentModal(agentId = null) {
   
   const roleSelect = fld('fldRole');
   const roleVal = a?.role || 'Agente';
-  
   roleSelect.innerHTML = '<option value="Agente">Agente</option>';
-  
   if (roleVal !== 'Agente') {
       const newOpt = document.createElement('option');
       newOpt.value = roleVal;
@@ -1062,7 +1382,7 @@ function toggleTransferFields() {
 }
 
 async function openTransferModal(agentId) {
-  await refreshFilters(); // Fuerza la actualización de las listas
+  await refreshModalCatalogs();
 
   const a = state.agents.find(x => x.agentId === agentId);
   document.getElementById('transferSub').textContent = `${a.agentId} · ${a.fullName || ''}`;
@@ -1152,7 +1472,7 @@ async function submitPerson() {
 
     await api.send('POST', '/api/hc/people', { role, name });
     toast('Persona registrada.');
-    closePeopleModal(); await refreshFilters();
+    closePeopleModal(); await refreshModalCatalogs();
   } catch (e) { toast(e.message, 'error'); } finally { btn.disabled = false; }
 }
 
@@ -1161,11 +1481,7 @@ function downloadTemplate() { window.location.href = '/api/hc/template'; }
 async function exportBaseCsv() {
   const params = new URLSearchParams();
   params.set('mode', 'base');
-  const map = { campaign: 'filterCampaign', channel: 'filterChannel', supervisor: 'filterSupervisor', coordinator: 'filterCoordinator', status: 'filterStatus', search: 'filterSearch' };
-  Object.entries(map).forEach(([k, id]) => {
-    const v = document.getElementById(id).value.trim();
-    if (v) params.set(k, v);
-  });
+  appendFilterParams(params);
 
   try {
     const response = await fetch('/api/hc/export?' + params.toString());
@@ -1201,12 +1517,7 @@ async function exportHistoricalCsv() {
   params.set('mode', 'history');
   params.set('startDate', start);
   params.set('endDate', end);
-  
-  const map = { campaign: 'filterCampaign', channel: 'filterChannel', supervisor: 'filterSupervisor', coordinator: 'filterCoordinator', status: 'filterStatus', search: 'filterSearch' };
-  Object.entries(map).forEach(([k, id]) => {
-    const v = document.getElementById(id).value.trim();
-    if (v) params.set(k, v);
-  });
+  appendFilterParams(params);
   
   try {
     const response = await fetch('/api/hc/export?' + params.toString());
@@ -1246,7 +1557,7 @@ async function importFile(event) {
     }
     await refreshAll();
   } catch (e) { toast(e.message, 'error'); }
-  event.target.value = ''; // reset
+  event.target.value = '';
 }
 
 async function openHistoryModal() {
@@ -1294,7 +1605,7 @@ async function loadHistory() {
         if (h.after && h.after.fullName) agentName = h.after.fullName;
         else if (h.before && h.before.fullName) agentName = h.before.fullName;
         else {
-            const currentAgent = state.agents.find(a => a.agentId === h.agentId);
+            const currentAgent = state.agents.find(a => a.agentId === h.agentId) || state.allActiveAgents.find(a => a.agentId === h.agentId);
             if (currentAgent) agentName = currentAgent.fullName;
         }
 
@@ -1439,6 +1750,7 @@ async function exportHistoryCsv() {
 function closeHistoryModal() { document.getElementById('historyModal').classList.add('hidden'); }
 
 document.addEventListener('DOMContentLoaded', () => {
+    renderMultiselects();
     refreshAll();
 });
 </script>
